@@ -30,6 +30,7 @@ export function MemberFormModal({
       : [];
   });
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [isCropping, setIsCropping] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -71,7 +72,7 @@ export function MemberFormModal({
       isOpen
       title={isEditing ? 'Edit Anggota' : 'Tambah Anggota'}
       ariaLabel={isEditing ? 'Edit anggota kelas' : 'Tambah anggota kelas'}
-      disableClose={isSubmitting}
+      disableClose={isSubmitting || isCropping}
       onClose={onClose}
     >
       <form
@@ -128,6 +129,7 @@ export function MemberFormModal({
             setPendingPhotos((prev) => prev.filter((item) => item.id !== id))
           }
           onError={setErrorMsg}
+          onCropOpenChange={setIsCropping}
         />
 
         <SocialInputs

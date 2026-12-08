@@ -19,6 +19,13 @@ export interface ImageResizeOptions {
   focusY?: number;
 }
 
+export interface CropRect {
+  sx: number;
+  sy: number;
+  sWidth: number;
+  sHeight: number;
+}
+
 function createUniqueId(): string {
   if (
     typeof crypto !== 'undefined' &&
@@ -46,7 +53,7 @@ export function validateImageFile(file: File): void {
   }
 }
 
-function loadImage(file: File): Promise<HTMLImageElement> {
+export function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -72,13 +79,67 @@ function canvasToBlob(
   });
 }
 
+async function exportCanvasFile(
+  canvas: HTMLCanvasElement,
+  fallbackFile: File,
+): Promise<File> {
+  const webpBlob = await canvasToBlob(canvas, 'image/webp', 0.85);
+  if (webpBlob) {
+    return new File([webpBlob], 'image.webp', { type: 'image/webp' });
+  }
+
+  const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.88);
+  if (jpegBlob) {
+    return new File([jpegBlob], 'image.jpg', { type: 'image/jpeg' });
+  }
+
+  return fallbackFile;
+}
+
+export async function cropImageToFile(
+  file: File,
+  crop: CropRect,
+  targetWidth: number,
+  targetHeight: number,
+): Promise<File> {
+  const img = await loadImageFromFile(file);
+  const srcWidth = img.naturalWidth || targetWidth;
+  const srcHeight = img.naturalHeight || targetHeight;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+
+  const sx = Math.max(0, Math.min(crop.sx, srcWidth - 1));
+  const sy = Math.max(0, Math.min(crop.sy, srcHeight - 1));
+  const sWidth = Math.max(1, Math.min(crop.sWidth, srcWidth - sx));
+  const sHeight = Math.max(1, Math.min(crop.sHeight, srcHeight - sy));
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, targetWidth, targetHeight);
+
+  return exportCanvasFile(canvas, file);
+}
+
 export async function resizeImageFile(
   file: File,
   { width, height, focusY = 0.25 }: ImageResizeOptions,
 ): Promise<File> {
-  const img = await loadImage(file);
+  const img = await loadImageFromFile(file);
   const srcWidth = img.naturalWidth || width;
   const srcHeight = img.naturalHeight || height;
+
+  if (
+    file.type === 'image/webp' &&
+    srcWidth === width &&
+    srcHeight === height
+  ) {
+    return file;
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -107,17 +168,7 @@ export async function resizeImageFile(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, width, height);
 
-  const webpBlob = await canvasToBlob(canvas, 'image/webp', 0.85);
-  if (webpBlob) {
-    return new File([webpBlob], 'image.webp', { type: 'image/webp' });
-  }
-
-  const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.88);
-  if (jpegBlob) {
-    return new File([jpegBlob], 'image.jpg', { type: 'image/jpeg' });
-  }
-
-  return file;
+  return exportCanvasFile(canvas, file);
 }
 
 export async function uploadImageToBucket(

@@ -1,14 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ImagePlus, X } from 'lucide-react';
 import { validateImageFile } from '@/lib/storage';
 import { MAX_MEMBER_PHOTOS } from '@/services/memberService';
 import type { MemberPhoto } from '@/types';
+import { ImageCropModal, type CropQueueItem } from './ImageCropModal';
 
 export interface PendingPhoto {
   id: string;
   file: File;
   previewUrl: string;
+}
+
+interface CropBatch {
+  items: CropQueueItem[];
+  index: number;
 }
 
 interface MultiPhotoPickerProps {
@@ -18,6 +24,7 @@ interface MultiPhotoPickerProps {
   onAddPending: (items: PendingPhoto[]) => void;
   onRemovePending: (id: string) => void;
   onError: (message: string) => void;
+  onCropOpenChange?: (isOpen: boolean) => void;
 }
 
 export function MultiPhotoPicker({
@@ -27,16 +34,27 @@ export function MultiPhotoPicker({
   onAddPending,
   onRemovePending,
   onError,
+  onCropOpenChange,
 }: MultiPhotoPickerProps) {
+  const [cropBatch, setCropBatch] = useState<CropBatch | null>(null);
   const pendingRef = useRef<PendingPhoto[]>(pendingPhotos);
+  const cropBatchRef = useRef<CropBatch | null>(cropBatch);
 
   useEffect(() => {
     pendingRef.current = pendingPhotos;
   }, [pendingPhotos]);
 
   useEffect(() => {
+    cropBatchRef.current = cropBatch;
+    onCropOpenChange?.(cropBatch !== null);
+  }, [cropBatch, onCropOpenChange]);
+
+  useEffect(() => {
     return () => {
       pendingRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      cropBatchRef.current?.items.forEach((item) =>
+        URL.revokeObjectURL(item.sourceUrl),
+      );
     };
   }, []);
 
@@ -52,25 +70,32 @@ export function MultiPhotoPicker({
       onError(`Maksimal ${MAX_MEMBER_PHOTOS} foto per anggota.`);
     }
 
-    const nextItems: PendingPhoto[] = [];
+    const queue: CropQueueItem[] = [];
     for (const file of files.slice(0, remaining)) {
       try {
         validateImageFile(file);
-        nextItems.push({
+        queue.push({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           file,
-          previewUrl: URL.createObjectURL(file),
+          sourceUrl: URL.createObjectURL(file),
         });
       } catch (error) {
         onError(error instanceof Error ? error.message : 'File tidak valid.');
       }
     }
 
-    if (nextItems.length > 0) {
+    if (queue.length > 0) {
       if (files.length <= remaining) onError('');
-      onAddPending(nextItems);
+      setCropBatch({ items: queue, index: 0 });
     }
   };
+
+  const advanceCropBatch = (current: CropBatch) => {
+    const nextIndex = current.index + 1;
+    setCropBatch(nextIndex < current.items.length ? { ...current, index: nextIndex } : null);
+  };
+
+  const activeCropItem = cropBatch ? cropBatch.items[cropBatch.index] : null;
 
   const thumbItems = [
     ...keptPhotos.map((photo, index) => ({
@@ -151,6 +176,33 @@ export function MultiPhotoPicker({
           </label>
         )}
       </div>
+
+      {cropBatch && activeCropItem && (
+        <ImageCropModal
+          key={activeCropItem.id}
+          item={activeCropItem}
+          stepLabel={
+            cropBatch.items.length > 1
+              ? `Foto ${cropBatch.index + 1} dari ${cropBatch.items.length}`
+              : undefined
+          }
+          onCancel={() => {
+            URL.revokeObjectURL(activeCropItem.sourceUrl);
+            advanceCropBatch(cropBatch);
+          }}
+          onConfirm={(croppedFile) => {
+            URL.revokeObjectURL(activeCropItem.sourceUrl);
+            onAddPending([
+              {
+                id: activeCropItem.id,
+                file: croppedFile,
+                previewUrl: URL.createObjectURL(croppedFile),
+              },
+            ]);
+            advanceCropBatch(cropBatch);
+          }}
+        />
+      )}
     </div>
   );
 }
