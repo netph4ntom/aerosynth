@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/images/logo/logo.png" />
+    <link rel="apple-touch-icon" href="/images/logo/logo.png" />
+    <title>Aerosynth - Teknologi Rekayasa Komputer 2024</title>
+    <script>
+      try {
+        var t = localStorage.getItem('theme');
+        var dark = t
+          ? t === 'dark'
+          : !window.matchMedia('(prefers-color-scheme: light)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
