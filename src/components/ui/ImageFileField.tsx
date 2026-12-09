@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ImagePlus } from 'lucide-react';
+import type { CropPreset } from '@/lib/cropMath';
 import { validateImageFile } from '@/lib/storage';
+import { ImageCropModal, type CropQueueItem } from './ImageCropModal';
 
 interface ImageFileFieldProps {
   id: string;
@@ -11,8 +13,10 @@ interface ImageFileFieldProps {
   changeLabel?: string;
   emptyLabel?: string;
   previewAspect?: '4/3' | '4/5';
+  cropPreset?: CropPreset;
   onSelectFile: (file: File | null) => void;
   onValidationError: (message: string) => void;
+  onCropOpenChange?: (isOpen: boolean) => void;
 }
 
 export function ImageFileField({
@@ -23,33 +27,58 @@ export function ImageFileField({
   changeLabel = 'Klik untuk memilih gambar lain',
   emptyLabel = 'Telusuri file di perangkat',
   previewAspect = '4/3',
+  cropPreset,
   onSelectFile,
   onValidationError,
+  onCropOpenChange,
 }: ImageFileFieldProps) {
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [cropItem, setCropItem] = useState<CropQueueItem | null>(null);
   const previewRef = useRef<string | null>(null);
+  const cropItemRef = useRef<CropQueueItem | null>(null);
+
+  useEffect(() => {
+    cropItemRef.current = cropItem;
+    onCropOpenChange?.(cropItem !== null);
+  }, [cropItem, onCropOpenChange]);
 
   useEffect(() => {
     return () => {
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+      if (cropItemRef.current) URL.revokeObjectURL(cropItemRef.current.sourceUrl);
     };
   }, []);
 
   const activePreview = previewUrl ?? initialPreview;
 
+  const commitFile = (file: File, displayName: string) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    const nextUrl = URL.createObjectURL(file);
+    previewRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
+    setSelectedName(displayName);
+    onValidationError('');
+    onSelectFile(file);
+  };
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     try {
       validateImageFile(file);
-      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-      const nextUrl = URL.createObjectURL(file);
-      previewRef.current = nextUrl;
-      setPreviewUrl(nextUrl);
-      setSelectedName(file.name);
-      onValidationError('');
-      onSelectFile(file);
+      if (cropPreset) {
+        if (cropItemRef.current) URL.revokeObjectURL(cropItemRef.current.sourceUrl);
+        setCropItem({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          sourceUrl: URL.createObjectURL(file),
+        });
+        onValidationError('');
+        return;
+      }
+      commitFile(file, file.name);
     } catch (error) {
       setSelectedName(null);
       onSelectFile(null);
@@ -98,7 +127,24 @@ export function ImageFileField({
         onChange={handleChange}
         className="sr-only"
       />
+
+      {cropItem && cropPreset && (
+        <ImageCropModal
+          key={cropItem.id}
+          item={cropItem}
+          preset={cropPreset}
+          onCancel={() => {
+            URL.revokeObjectURL(cropItem.sourceUrl);
+            setCropItem(null);
+          }}
+          onConfirm={(croppedFile) => {
+            const displayName = cropItem.file.name;
+            URL.revokeObjectURL(cropItem.sourceUrl);
+            setCropItem(null);
+            commitFile(croppedFile, displayName);
+          }}
+        />
+      )}
     </>
   );
 }
-

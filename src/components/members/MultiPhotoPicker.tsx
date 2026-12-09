@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ImagePlus, X } from 'lucide-react';
+import { ImageCropModal, type CropQueueItem } from '@/components/ui/ImageCropModal';
+import { MEMBER_CROP_PRESET } from '@/lib/cropMath';
 import { validateImageFile } from '@/lib/storage';
 import { MAX_MEMBER_PHOTOS } from '@/services/memberService';
 import type { MemberPhoto } from '@/types';
-import { ImageCropModal, type CropQueueItem } from './ImageCropModal';
 
 export interface PendingPhoto {
   id: string;
@@ -181,6 +182,7 @@ export function MultiPhotoPicker({
         <ImageCropModal
           key={activeCropItem.id}
           item={activeCropItem}
+          preset={MEMBER_CROP_PRESET}
           stepLabel={
             cropBatch.items.length > 1
               ? `Foto ${cropBatch.index + 1} dari ${cropBatch.items.length}`

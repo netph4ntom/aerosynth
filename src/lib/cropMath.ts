@@ -1,14 +1,27 @@
 import type { CropRect } from './storage';
 
-export const CROP_FRAME_WIDTH = 240;
-export const CROP_FRAME_HEIGHT = 300;
-export const MEMBER_CROP_TARGET_WIDTH = 800;
-export const MEMBER_CROP_TARGET_HEIGHT = 1000;
-
 export interface ImageDimensions {
   width: number;
   height: number;
 }
+
+export interface CropPreset {
+  label: string;
+  frame: ImageDimensions;
+  target: ImageDimensions;
+}
+
+export const MEMBER_CROP_PRESET: CropPreset = {
+  label: '4:5',
+  frame: { width: 240, height: 300 },
+  target: { width: 800, height: 1000 },
+};
+
+export const GALLERY_CROP_PRESET: CropPreset = {
+  label: '4:3',
+  frame: { width: 260, height: 195 },
+  target: { width: 1200, height: 900 },
+};
 
 export interface CropOffset {
   x: number;
@@ -33,16 +46,17 @@ export function computeCropLayout(
   natural: ImageDimensions,
   zoom: number,
   offset: CropOffset,
+  frame: ImageDimensions,
 ): CropLayout {
   const baseScale = Math.max(
-    CROP_FRAME_WIDTH / natural.width,
-    CROP_FRAME_HEIGHT / natural.height,
+    frame.width / natural.width,
+    frame.height / natural.height,
   );
   const scale = baseScale * zoom;
   const renderedW = natural.width * scale;
   const renderedH = natural.height * scale;
-  const maxX = Math.max(0, (renderedW - CROP_FRAME_WIDTH) / 2);
-  const maxY = Math.max(0, (renderedH - CROP_FRAME_HEIGHT) / 2);
+  const maxX = Math.max(0, (renderedW - frame.width) / 2);
+  const maxY = Math.max(0, (renderedH - frame.height) / 2);
   const clampedX = clamp(offset.x, -maxX, maxX);
   const clampedY = clamp(offset.y, -maxY, maxY);
 
@@ -50,19 +64,21 @@ export function computeCropLayout(
     scale,
     renderedW,
     renderedH,
-    left: (CROP_FRAME_WIDTH - renderedW) / 2 + clampedX,
-    top: (CROP_FRAME_HEIGHT - renderedH) / 2 + clampedY,
+    left: (frame.width - renderedW) / 2 + clampedX,
+    top: (frame.height - renderedH) / 2 + clampedY,
     maxX,
     maxY,
   };
 }
 
-export function computeSourceRect(layout: CropLayout): CropRect {
+export function computeSourceRect(
+  layout: CropLayout,
+  frame: ImageDimensions,
+): CropRect {
   return {
     sx: -layout.left / layout.scale,
     sy: -layout.top / layout.scale,
-    sWidth: CROP_FRAME_WIDTH / layout.scale,
-    sHeight: CROP_FRAME_HEIGHT / layout.scale,
+    sWidth: frame.width / layout.scale,
+    sHeight: frame.height / layout.scale,
   };
 }
-

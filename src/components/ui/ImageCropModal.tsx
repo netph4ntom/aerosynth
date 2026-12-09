@@ -3,11 +3,9 @@ import { RotateCcw, ZoomIn } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { useImageCropper } from '@/hooks/useImageCropper';
 import {
-  CROP_FRAME_HEIGHT,
-  CROP_FRAME_WIDTH,
-  MEMBER_CROP_TARGET_HEIGHT,
-  MEMBER_CROP_TARGET_WIDTH,
+  MEMBER_CROP_PRESET,
   computeSourceRect,
+  type CropPreset,
 } from '@/lib/cropMath';
 import { cropImageToFile } from '@/lib/storage';
 
@@ -19,6 +17,7 @@ export interface CropQueueItem {
 
 interface ImageCropModalProps {
   item: CropQueueItem;
+  preset?: CropPreset;
   stepLabel?: string;
   onCancel: () => void;
   onConfirm: (croppedFile: File) => void;
@@ -28,6 +27,7 @@ const GRID_CELLS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'] as con
 
 export function ImageCropModal({
   item,
+  preset = MEMBER_CROP_PRESET,
   stepLabel,
   onCancel,
   onConfirm,
@@ -43,19 +43,19 @@ export function ImageCropModal({
     handlePointerEnd,
     handleZoomChange,
     handleReset,
-  } = useImageCropper();
+  } = useImageCropper(preset.frame);
 
   const handleApply = async () => {
     if (!layout) return;
     setErrorMsg('');
     setIsApplying(true);
     try {
-      const rect = computeSourceRect(layout);
+      const rect = computeSourceRect(layout, preset.frame);
       const croppedFile = await cropImageToFile(
         item.file,
         rect,
-        MEMBER_CROP_TARGET_WIDTH,
-        MEMBER_CROP_TARGET_HEIGHT,
+        preset.target.width,
+        preset.target.height,
       );
       onConfirm(croppedFile);
     } catch (error) {
@@ -73,8 +73,8 @@ export function ImageCropModal({
       title="Atur Crop Foto"
       subtitle={
         stepLabel
-          ? `${stepLabel} · Geser & zoom rasio 4:5`
-          : 'Geser & zoom untuk menyesuaikan posisi (4:5)'
+          ? `${stepLabel} · Geser & zoom rasio ${preset.label}`
+          : `Geser & zoom untuk menyesuaikan posisi (${preset.label})`
       }
       disableClose={isApplying}
       onClose={onCancel}
@@ -85,12 +85,12 @@ export function ImageCropModal({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
-          style={{ width: CROP_FRAME_WIDTH, height: CROP_FRAME_HEIGHT }}
+          style={{ width: preset.frame.width, height: preset.frame.height }}
           className="relative mx-auto cursor-grab touch-none overflow-hidden rounded-xl border-2 border-gold bg-bg select-none active:cursor-grabbing"
         >
           <img
             src={item.sourceUrl}
-            alt="Area crop foto anggota"
+            alt="Area crop foto"
             draggable={false}
             onLoad={(event) =>
               handleImageLoad(
@@ -175,3 +175,4 @@ export function ImageCropModal({
     </Modal>
   );
 }
+

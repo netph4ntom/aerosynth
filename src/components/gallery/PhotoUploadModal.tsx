@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ImageFileField } from '@/components/ui/ImageFileField';
 import { Modal } from '@/components/ui/Modal';
+import { GALLERY_CROP_PRESET } from '@/lib/cropMath';
 import type { GalleryPhoto } from '@/types';
 
 interface PhotoUploadModalProps {
@@ -15,6 +16,7 @@ export function PhotoUploadModal({
   onSubmit,
 }: PhotoUploadModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isCropping, setIsCropping] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEditing = editingPhoto !== null;
@@ -44,7 +46,7 @@ export function PhotoUploadModal({
       isOpen
       title={isEditing ? 'Ganti Foto' : 'Upload Foto'}
       ariaLabel={isEditing ? 'Ganti foto galeri' : 'Upload foto galeri'}
-      disableClose={isSubmitting}
+      disableClose={isSubmitting || isCropping}
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -52,8 +54,10 @@ export function PhotoUploadModal({
           id="gallery-file-input"
           initialPreview={editingPhoto?.src ?? null}
           emptyTitle="Pilih file gambar"
+          cropPreset={GALLERY_CROP_PRESET}
           onSelectFile={setSelectedFile}
           onValidationError={setErrorMsg}
+          onCropOpenChange={setIsCropping}
         />
 
         {errorMsg && (

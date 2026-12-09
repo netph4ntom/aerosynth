@@ -5,7 +5,7 @@ import {
   type ImageDimensions,
 } from '@/lib/cropMath';
 
-export function useImageCropper() {
+export function useImageCropper(frame: ImageDimensions) {
   const [naturalSize, setNaturalSize] = useState<ImageDimensions | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState<CropOffset>({ x: 0, y: 0 });
@@ -17,7 +17,7 @@ export function useImageCropper() {
   } | null>(null);
 
   const layout = naturalSize
-    ? computeCropLayout(naturalSize, zoom, offset)
+    ? computeCropLayout(naturalSize, zoom, offset, frame)
     : null;
 
   const handleImageLoad = (width: number, height: number) => {
@@ -53,7 +53,7 @@ export function useImageCropper() {
   const handleZoomChange = (nextZoom: number) => {
     setZoom(nextZoom);
     if (!naturalSize) return;
-    const nextLayout = computeCropLayout(naturalSize, nextZoom, offset);
+    const nextLayout = computeCropLayout(naturalSize, nextZoom, offset, frame);
     setOffset((prev) => ({
       x: Math.max(-nextLayout.maxX, Math.min(nextLayout.maxX, prev.x)),
       y: Math.max(-nextLayout.maxY, Math.min(nextLayout.maxY, prev.y)),
@@ -76,4 +76,3 @@ export function useImageCropper() {
     handleReset,
   };
 }
-
